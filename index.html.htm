@@ -1,0 +1,1438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Smart City Dustbin | Purnea Municipal Corporation | Real-Time Hardware</title>
+
+<!-- Leaflet + Routing -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.css" />
+<script src="https://unpkg.com/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.js"></script>
+
+<!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+<!-- Animate.css -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css" />
+
+<style>
+* {
+    box-sizing: border-box;
+}
+body {
+    margin: 0;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background: linear-gradient(135deg, #0b1a2e, #1a2f3f);
+    color: #f0f0f0;
+    text-align: center;
+    min-height: 100vh;
+}
+.login {
+    margin-top: 80px;
+    background: rgba(0, 0, 0, 0.55);
+    backdrop-filter: blur(12px);
+    padding: 30px;
+    border-radius: 32px;
+    width: 340px;
+    margin-left: auto;
+    margin-right: auto;
+    box-shadow: 0 20px 35px rgba(0,0,0,0.4);
+    animation: fadeInUp 0.8s ease-out;
+}
+input, textarea {
+    padding: 12px;
+    margin: 10px 0;
+    width: 260px;
+    border-radius: 40px;
+    border: none;
+    outline: none;
+    font-size: 14px;
+    background: #f1f5f9;
+    transition: all 0.3s ease;
+}
+input:focus {
+    transform: scale(1.02);
+    box-shadow: 0 0 15px rgba(0,180,255,0.5);
+}
+button {
+    padding: 10px 20px;
+    margin: 8px;
+    border: none;
+    border-radius: 40px;
+    background: #00b4ff;
+    color: white;
+    font-weight: bold;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    position: relative;
+    overflow: hidden;
+}
+button:hover {
+    background: #0077b6;
+    transform: scale(1.05);
+    box-shadow: 0 5px 20px rgba(0,180,255,0.4);
+}
+button:active {
+    transform: scale(0.98);
+}
+.logout {
+    background: #d62828;
+    position: absolute;
+    top: 20px;
+    right: 20px;
+    animation: slideInRight 0.5s ease-out;
+}
+.logout:hover {
+    background: #9d0208;
+}
+.dashboard {
+    display: none;
+    padding: 20px;
+}
+.cards {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 24px;
+    margin: 20px 0;
+}
+.card {
+    width: 350px;
+    background: rgba(15, 25, 45, 0.85);
+    backdrop-filter: blur(8px);
+    border-radius: 28px;
+    padding: 18px;
+    box-shadow: 0 12px 28px rgba(0,0,0,0.3);
+    transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    border: 1px solid rgba(255,255,255,0.2);
+    animation: fadeInUp 0.6s ease-out;
+}
+.card:hover {
+    transform: translateY(-12px) scale(1.02);
+    box-shadow: 0 25px 40px rgba(0,0,0,0.4);
+    border-color: rgba(0,180,255,0.5);
+}
+.status {
+    display: inline-block;
+    padding: 5px 14px;
+    border-radius: 40px;
+    font-size: 12px;
+    font-weight: bold;
+    transition: all 0.3s ease;
+}
+.empty { background: #2e7d32; color: white; }
+.medium { background: #f57c00; color: white; }
+.critical { background: #d32f2f; color: white; animation: pulse 1.5s infinite; }
+#map {
+    height: 450px;
+    width: 92%;
+    margin: 20px auto;
+    border-radius: 28px;
+    border: 2px solid rgba(255,255,255,0.3);
+    z-index: 1;
+    transition: all 0.3s ease;
+    animation: fadeIn 1s ease-out;
+}
+#map:hover {
+    box-shadow: 0 0 25px rgba(0,180,255,0.3);
+}
+.rewardBox {
+    background: linear-gradient(95deg, #f9b43a, #fb6b1e);
+    color: #1e2a3a;
+    padding: 8px 16px;
+    border-radius: 60px;
+    width: fit-content;
+    margin: 10px auto;
+    font-weight: bold;
+    animation: glow 2s infinite;
+    transition: all 0.3s ease;
+}
+.rewardBox:hover {
+    transform: scale(1.05);
+}
+.alertBanner {
+    background: #dc2f02;
+    padding: 12px;
+    font-weight: bold;
+    border-radius: 50px;
+    width: 85%;
+    margin: 12px auto;
+    display: none;
+    animation: pulseAlert 1.2s infinite, shake 0.5s ease-in-out;
+}
+@keyframes pulseAlert {
+    0% { opacity: 0.9; background: #dc2f02; transform: scale(1); }
+    50% { opacity: 1; background: #9d0208; box-shadow: 0 0 20px red; transform: scale(1.02); }
+    100% { opacity: 0.9; background: #dc2f02; transform: scale(1); }
+}
+@keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-5px); }
+    75% { transform: translateX(5px); }
+}
+.leaderboard {
+    background: #0f212e;
+    border-radius: 24px;
+    width: 320px;
+    margin: 20px auto;
+    padding: 15px;
+    text-align: left;
+    color: white;
+    transition: all 0.3s ease;
+    animation: fadeInUp 0.7s ease-out;
+}
+.leaderboard:hover {
+    transform: scale(1.02);
+    box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+}
+.leaderboard ol {
+    margin: 0;
+    padding-left: 20px;
+}
+.leaderboard li {
+    margin: 5px 0;
+    transition: all 0.3s ease;
+}
+.leaderboard li:hover {
+    transform: translateX(5px);
+    color: #f9b43a;
+}
+.cameraModal {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0,0,0,0.96);
+    z-index: 2000;
+    justify-content: center;
+    align-items: center;
+    animation: fadeIn 0.3s ease-out;
+}
+.cameraModalContent {
+    background: #000;
+    border-radius: 32px;
+    width: 90%;
+    max-width: 950px;
+    padding: 16px;
+    position: relative;
+    animation: zoomIn 0.3s ease-out;
+}
+.cameraModalContent img {
+    width: 100%;
+    border-radius: 24px;
+}
+.closeCamera {
+    position: absolute;
+    top: -20px;
+    right: 5px;
+    font-size: 38px;
+    background: none;
+    border: none;
+    color: white;
+    cursor: pointer;
+    transition: all 0.3s ease;
+}
+.closeCamera:hover {
+    transform: rotate(90deg) scale(1.2);
+}
+.cameraControls {
+    margin-top: 15px;
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+.cam-btn {
+    background: #2c3e66;
+    padding: 8px 16px;
+}
+.cam-btn:hover {
+    background: #1a2a4a;
+    transform: scale(1.05);
+}
+.complaintBox {
+    display: none;
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    background: white;
+    color: black;
+    padding: 20px;
+    border-radius: 28px;
+    width: 320px;
+    z-index: 1001;
+    animation: zoomIn 0.3s ease-out;
+}
+.overlay {
+    display: none;
+    position: fixed;
+    top:0; left:0; width:100%; height:100%;
+    background: rgba(0,0,0,0.7);
+    z-index: 1000;
+    animation: fadeIn 0.3s ease-out;
+}
+.route-btn {
+    background: #1db954;
+    font-size: 1.1rem;
+    padding: 12px 24px;
+    margin-bottom: 10px;
+    animation: pulse 2s infinite;
+}
+.route-btn:hover {
+    background: #17a347;
+    animation: none;
+}
+.sensor-status {
+    position: fixed;
+    bottom: 10px;
+    right: 10px;
+    background: rgba(0,0,0,0.8);
+    padding: 8px 15px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-family: monospace;
+    z-index: 1000;
+    transition: all 0.3s ease;
+    font-weight: bold;
+}
+.sensor-status.connected {
+    background: #2e7d32;
+    animation: glow 2s infinite;
+}
+.sensor-status.disconnected {
+    background: #d32f2f;
+}
+.sensor-detail {
+    font-size: 13px;
+    margin-top: 8px;
+    padding: 6px;
+    border-radius: 20px;
+    background: rgba(0,0,0,0.4);
+}
+.ip-panel {
+    background: rgba(0,0,0,0.5);
+    padding: 10px;
+    border-radius: 50px;
+    margin: 10px auto;
+    width: fit-content;
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    justify-content: center;
+    animation: fadeInDown 0.6s ease-out;
+}
+.ip-panel input {
+    width: 140px;
+    padding: 6px 12px;
+    margin: 0;
+    font-size: 12px;
+}
+.ip-panel button {
+    padding: 6px 15px;
+    margin: 0;
+    font-size: 12px;
+}
+.refresh-panel {
+    background: rgba(0,0,0,0.5);
+    padding: 10px;
+    border-radius: 50px;
+    margin: 10px auto;
+    width: fit-content;
+    display: flex;
+    gap: 15px;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+}
+.refresh-btn {
+    background: #4caf50;
+    padding: 8px 20px;
+}
+.refresh-btn:hover {
+    background: #45a049;
+    transform: scale(1.05);
+}
+.auto-refresh-indicator {
+    font-size: 12px;
+    background: rgba(0,0,0,0.6);
+    padding: 5px 12px;
+    border-radius: 20px;
+}
+.distance-info {
+    background: rgba(0,0,0,0.6);
+    padding: 8px 16px;
+    border-radius: 40px;
+    margin: 10px auto;
+    width: fit-content;
+    font-size: 14px;
+    font-weight: bold;
+}
+.chart-container {
+    display: flex;
+    justify-content: center;
+    margin: 10px 0;
+}
+canvas {
+    max-width: 160px;
+    max-height: 160px;
+    transition: all 0.3s ease;
+}
+canvas:hover {
+    transform: scale(1.05);
+}
+.navigation-panel {
+    background: #000000;
+    border-radius: 20px;
+    padding: 15px;
+    margin: 15px auto;
+    width: 90%;
+    max-width: 500px;
+    text-align: left;
+    border: 3px solid #ffaa00;
+    box-shadow: 0 0 20px rgba(255,170,0,0.5);
+    animation: slideInRight 0.5s ease-out;
+}
+.navigation-panel h4 {
+    color: #ffaa00;
+    margin: 0 0 10px 0;
+    text-align: center;
+    font-size: 18px;
+}
+.navigation-instruction {
+    background: #1a1a1a;
+    padding: 12px;
+    margin: 8px 0;
+    border-radius: 12px;
+    font-family: monospace;
+    font-size: 14px;
+    font-weight: bold;
+    border-left: 5px solid #ffaa00;
+    transition: all 0.3s ease;
+}
+.navigation-instruction:hover {
+    transform: translateX(5px);
+    background: #2a2a2a;
+}
+.instruction-icon {
+    font-size: 20px;
+    margin-right: 10px;
+}
+.instruction-text {
+    color: #ffffff;
+    letter-spacing: 0.5px;
+}
+.distance-badge {
+    background: #ffaa00;
+    color: #000;
+    padding: 2px 8px;
+    border-radius: 20px;
+    font-size: 11px;
+    margin-left: 10px;
+}
+.hardware-badge {
+    background: #ff6b35;
+    color: white;
+    padding: 2px 10px;
+    border-radius: 20px;
+    font-size: 11px;
+    margin-left: 10px;
+    animation: pulse 1s infinite;
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+@keyframes fadeInUp {
+    from {
+        opacity: 0;
+        transform: translateY(30px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+@keyframes fadeInDown {
+    from {
+        opacity: 0;
+        transform: translateY(-30px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+@keyframes slideInRight {
+    from {
+        opacity: 0;
+        transform: translateX(50px);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+@keyframes zoomIn {
+    from {
+        opacity: 0;
+        transform: translate(-50%, -50%) scale(0.8);
+    }
+    to {
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(1);
+    }
+}
+@keyframes pulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.05); }
+}
+@keyframes glow {
+    0%, 100% { box-shadow: 0 0 5px rgba(0,180,255,0.3); }
+    50% { box-shadow: 0 0 20px rgba(0,180,255,0.6); }
+}
+.purnea-badge {
+    background: linear-gradient(135deg, #ff6b6b, #4ecdc4);
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    display: inline-block;
+    margin-left: 10px;
+}
+</style>
+</head>
+<body>
+
+<!-- LOGIN PANEL -->
+<div class="login" id="loginPage">
+    <h1>🏙️ Smart City Dustbin <span class="purnea-badge">Purnea Municipal Corporation</span></h1>
+    <h3>Real-Time Hardware Integration | Live Sensor Data</h3>
+    <br>
+    <input type="text" id="loginUser" placeholder="Username" autocomplete="off"><br>
+    <input type="password" id="loginPass" placeholder="Password"><br>
+    <button onclick="login()">🔐 Login</button>
+    <button onclick="showRegisterPanel()">📝 Register</button>
+    <p id="errorMsg" style="color:#ffaaaa; margin-top: 10px;"></p>
+    <br>
+    <p style="font-size: 11px; opacity: 0.7;">Demo: admin/admin123</p>
+</div>
+
+<div class="login" id="registerPage" style="display:none">
+    <h1>📝 Create Account</h1>
+    <input type="text" id="regUser" placeholder="Username"><br>
+    <input type="password" id="regPass" placeholder="Password"><br>
+    <input type="password" id="regPass2" placeholder="Confirm Password"><br>
+    <button onclick="registerUser()">✅ Register</button>
+    <button onclick="backToLogin()">⬅️ Back</button>
+    <p id="regErrorMsg" style="color:#ffaaaa; margin-top: 10px;"></p>
+</div>
+
+<!-- DASHBOARD -->
+<div class="dashboard" id="dashboardPage">
+    <button class="logout" onclick="logout()">🚪 Logout</button>
+    <h1>🗑️ Smart Dashboard | Purnea Municipal Corporation <span class="purnea-badge">Real Hardware Active</span></h1>
+    
+    <div class="ip-panel">
+        <span>📡 NodeMCU (ESP8266):</span>
+        <input type="text" id="nodemcuIp" placeholder="192.168.43.136" value="192.168.43.136">
+        <button onclick="updateNodeMCU()">Set IP & Test</button>
+        <span>📷 ESP32-CAM:</span>
+        <input type="text" id="camIp" placeholder="192.168.43.6" value="192.168.43.6">
+        <button onclick="updateCameraIP()">Set Cam & Test</button>
+    </div>
+    
+    <div class="refresh-panel">
+        <button class="refresh-btn" onclick="manualRefresh()">🔄 Fetch Real Sensor Data</button>
+        <div class="auto-refresh-indicator" id="autoRefreshIndicator">⏱️ Auto-refresh: 15 sec</div>
+        <div class="auto-refresh-indicator" id="countdownTimer">Next refresh: 15s</div>
+    </div>
+    
+    <div class="alertBanner" id="alertBanner">⚠️ CRITICAL: Dustbin(s) above 80% or Air Quality above 80%! Immediate action needed ⚠️</div>
+    
+    <div class="rewardBox">⭐ My Points: <span id="rewardPoints">0</span> ⭐</div>
+    <div class="rewardBox">👑 Top Citizen: <span id="topUser">None</span></div>
+    
+    <button class="route-btn" onclick="optimizeCollectionRoute()">🚛 Optimize Collection Route (AI) - From Municipal Corporation</button>
+    
+    <div class="distance-info" id="distanceInfo">📍 Municipal Corporation Start Point: Purnea Nagar Nigam</div>
+    
+    <!-- Turn-by-Turn Navigation Panel -->
+    <div id="navigationPanel" style="display: none;" class="navigation-panel">
+        <h4>🗺️ TURN-BY-TURN NAVIGATION INSTRUCTIONS</h4>
+        <div id="instructionsList"></div>
+    </div>
+    
+    <div class="cards" id="cardsContainer"></div>
+    
+    <h2>📍 Real-time Bin Map - Purnea City</h2>
+    <div id="map"></div>
+    
+    <div class="leaderboard">
+        <h3>🏆 Leaderboard (Eco Points)</h3>
+        <ol id="leaderboardList">
+            <li>No points yet</li>
+        </ol>
+    </div>
+</div>
+
+<!-- Camera Modal -->
+<div class="cameraModal" id="cameraModal">
+    <div class="cameraModalContent">
+        <button class="closeCamera" onclick="closeCameraModal()">×</button>
+        <div id="cameraFeedArea">
+            <img id="liveCamFeed" src="" alt="Camera Stream" style="width:100%; border-radius: 20px;">
+        </div>
+        <div class="cameraControls">
+            <button class="cam-btn" onclick="refreshCameraStream()">🔄 Refresh</button>
+            <button class="cam-btn" onclick="takeSnapshot()">📸 Snapshot</button>
+            <button class="cam-btn" onclick="fullscreenCameraView()">⛶ Fullscreen</button>
+        </div>
+        <div id="cameraStatusText">📷 Connecting to ESP32-CAM real stream...</div>
+    </div>
+</div>
+
+<div class="overlay" id="overlay"></div>
+
+<div class="complaintBox" id="complaintBox">
+    <h3>📢 Report Issue</h3>
+    <p id="selectedBinName" style="font-weight:bold; color:#d32f2f;"></p>
+    <input type="text" id="complainUserName" placeholder="Your Name"><br>
+    <textarea id="complainMessage" rows="3" placeholder="Describe problem..."></textarea><br>
+    <button onclick="submitComplaintForm()" style="background:#4CAF50;">Submit</button>
+    <button onclick="closeComplaintPanel()" style="background:#999;">Cancel</button>
+</div>
+
+<div class="sensor-status disconnected" id="sensorStatus">
+    📡 Waiting for NodeMCU connection...
+</div>
+
+<script>
+// ==================== REAL HARDWARE CONFIGURATION ====================
+let NODEMCU_URL = localStorage.getItem("nodemcu_url") || "http://192.168.43.136";
+let CAM_URL = localStorage.getItem("cam_url") || "http://192.168.43.6";
+let CAM_STREAM = CAM_URL + "/stream";
+let CAM_SNAPSHOT = CAM_URL + "/capture";
+
+// Purnea Municipal Corporation Start Point
+const MUNICIPAL_START = { lat: 25.7615, lng: 87.4745, name: "Purnea Municipal Corporation (Nagar Nigam)" };
+
+// Bin Locations with real coordinates
+const binLocations = [
+    { name: "Ultrasonic Sensor 1 - Purnea Engineering College", lat: 25.7845, lng: 87.4785, location: "Purnea Engineering College", type: "Bin Level" },
+    { name: "Ultrasonic Sensor 2 - Purnea Court", lat: 25.7705, lng: 87.4750, location: "Purnea Court", type: "Bin Level" },
+    { name: "MQ135 Sensor - Purnea College of Engineering", lat: 25.7820, lng: 87.4770, location: "Purnea College of Engineering", type: "Air Quality" }
+];
+
+// ==================== DATABASE ====================
+let users = JSON.parse(localStorage.getItem("smart_users"));
+if (!users) {
+    users = { "admin": "admin123", "operator": "city123" };
+    localStorage.setItem("smart_users", JSON.stringify(users));
+}
+
+let rewardData = JSON.parse(localStorage.getItem("smart_rewards"));
+if (!rewardData) {
+    rewardData = {};
+    localStorage.setItem("smart_rewards", JSON.stringify(rewardData));
+}
+
+// ==================== SENSOR DATA (REAL FROM HARDWARE) ====================
+let sensorData = {
+    ultrasonic1: 0,
+    ultrasonic2: 0,
+    mq135: 0,
+    lastUpdate: null
+};
+
+// Global variables
+let globalMap = null;
+let activeRoutingControl = null;
+let truckMoveInterval = null;
+let truckMarker = null;
+let charts = { us1: null, us2: null, mq: null };
+let refreshTimer = null;
+let countdownInterval = null;
+let countdownSeconds = 15;
+let hardwareConnected = false;
+
+// ==================== REAL-TIME DATA FETCH FROM NODEMCU ====================
+async function fetchSensorData() {
+    try {
+        const url = `${NODEMCU_URL}/data?t=${Date.now()}`;
+        console.log("🌐 Fetching real hardware data from:", url);
+        
+        const statusDiv = document.getElementById("sensorStatus");
+        if (statusDiv) {
+            statusDiv.innerHTML = "⏳ Connecting to NodeMCU hardware...";
+            statusDiv.className = "sensor-status";
+        }
+        
+        // Fetch with 5 second timeout
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 5000);
+        
+        const response = await fetch(url, {
+            method: 'GET',
+            mode: 'cors',
+            cache: 'no-cache',
+            headers: { 'Accept': 'application/json' },
+            signal: controller.signal
+        });
+        
+        clearTimeout(timeoutId);
+        
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        
+        const data = await response.json();
+        
+        // Update with real sensor values
+        sensorData.ultrasonic1 = Math.min(100, Math.max(0, parseInt(data.bin1) || 0));
+        sensorData.ultrasonic2 = Math.min(100, Math.max(0, parseInt(data.bin2) || 0));
+        sensorData.mq135 = Math.min(100, Math.max(0, parseInt(data.smell) || 0));
+        sensorData.lastUpdate = new Date();
+        
+        hardwareConnected = true;
+        
+        if (statusDiv) {
+            statusDiv.innerHTML = `✅ REAL HARDWARE ONLINE | PEC:${Math.round(sensorData.ultrasonic1)}% Court:${Math.round(sensorData.ultrasonic2)}% Air:${Math.round(sensorData.mq135)}% | ${sensorData.lastUpdate.toLocaleTimeString()}`;
+            statusDiv.className = "sensor-status connected";
+        }
+        
+        // Show additional debug info if available
+        if (data.distance1_cm) {
+            console.log(`📏 Sensor 1 Distance: ${data.distance1_cm}cm | Fill: ${sensorData.ultrasonic1}%`);
+            console.log(`📏 Sensor 2 Distance: ${data.distance2_cm}cm | Fill: ${sensorData.ultrasonic2}%`);
+        }
+        
+        // Check for critical alerts
+        if (sensorData.ultrasonic1 > 80 || sensorData.ultrasonic2 > 80 || sensorData.mq135 > 80) {
+            showCriticalAlert();
+        }
+        if (sensorData.mq135 > 70) {
+            showSmellAlert();
+        }
+        
+        return sensorData;
+        
+    } catch (err) {
+        console.error("❌ NodeMCU hardware error:", err.message);
+        hardwareConnected = false;
+        
+        const statusDiv = document.getElementById("sensorStatus");
+        if (statusDiv) {
+            if (err.name === 'AbortError') {
+                statusDiv.innerHTML = `⏰ NODEMCU TIMEOUT | Device at ${NODEMCU_URL} not responding | Check power and WiFi`;
+            } else {
+                statusDiv.innerHTML = `❌ NODEMCU OFFLINE | Cannot reach ${NODEMCU_URL} | Verify IP address and network`;
+            }
+            statusDiv.className = "sensor-status disconnected";
+        }
+        
+        return null;
+    }
+}
+
+// ==================== CAMERA CONNECTION TEST ====================
+async function testCameraConnection() {
+    try {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 3000);
+        
+        const response = await fetch(`${CAM_URL}/status`, {
+            signal: controller.signal
+        });
+        
+        clearTimeout(timeoutId);
+        
+        if (response.ok) {
+            console.log("✅ ESP32-CAM hardware is online");
+            return true;
+        }
+        return false;
+    } catch (err) {
+        console.error("❌ ESP32-CAM offline:", err.message);
+        return false;
+    }
+}
+
+// ==================== UPDATE IP ADDRESSES ====================
+function updateNodeMCU() {
+    let ip = document.getElementById("nodemcuIp").value.trim();
+    if (ip) {
+        ip = ip.replace("http://", "").replace("https://", "");
+        NODEMCU_URL = "http://" + ip;
+        localStorage.setItem("nodemcu_url", NODEMCU_URL);
+        
+        document.getElementById("sensorStatus").innerHTML = "🔄 Testing NodeMCU connection...";
+        
+        setTimeout(async () => {
+            const result = await fetchSensorData();
+            if (result) {
+                alert("✅ NodeMCU connected successfully!\n\nReal-time data is now flowing.");
+                await renderFullDashboard();
+            } else {
+                alert("⚠️ Cannot reach NodeMCU at " + NODEMCU_URL + "\n\nPlease check:\n• Device is powered ON\n• Correct IP address\n• Same WiFi network\n• Check Serial Monitor for errors");
+            }
+        }, 500);
+    }
+}
+
+function updateCameraIP() {
+    let ip = document.getElementById("camIp").value.trim();
+    if (ip) {
+        ip = ip.replace("http://", "").replace("https://", "");
+        CAM_URL = "http://" + ip;
+        CAM_STREAM = CAM_URL + "/stream";
+        CAM_SNAPSHOT = CAM_URL + "/capture";
+        localStorage.setItem("cam_url", CAM_URL);
+        
+        testCameraConnection().then(isOnline => {
+            if (isOnline) {
+                alert("✅ ESP32-CAM connected successfully!\n\nLive stream is ready.");
+            } else {
+                alert("⚠️ Cannot reach ESP32-CAM at " + CAM_URL + "\n\nPlease check:\n• ESP32-CAM is powered\n• Correct IP address\n• Camera module is initialized");
+            }
+        });
+    }
+}
+
+// ==================== MANUAL & AUTO REFRESH ====================
+async function manualRefresh() {
+    const refreshBtn = document.querySelector('.refresh-btn');
+    const originalText = refreshBtn.innerHTML;
+    refreshBtn.innerHTML = '🔄 Fetching REAL sensor data...';
+    refreshBtn.disabled = true;
+    
+    const result = await renderFullDashboard();
+    
+    refreshBtn.innerHTML = originalText;
+    refreshBtn.disabled = false;
+    
+    if (!result) {
+        alert("⚠️ Cannot connect to NodeMCU hardware!\n\nTroubleshooting steps:\n1. Verify NodeMCU is powered ON\n2. Check IP address is correct\n3. Ensure devices are on same WiFi\n4. Check Arduino Serial Monitor for errors\n5. Try pinging the IP from your computer");
+    } else {
+        // Show success with actual values
+        alert(`✅ Real-time data received!\n\n📊 Sensor 1: ${Math.round(sensorData.ultrasonic1)}%\n📊 Sensor 2: ${Math.round(sensorData.ultrasonic2)}%\n🌫️ Air Quality: ${Math.round(sensorData.mq135)}%\n\nData from actual hardware sensors.`);
+    }
+    
+    countdownSeconds = 15;
+    updateCountdownDisplay();
+}
+
+function startAutoRefresh() {
+    if (refreshTimer) clearInterval(refreshTimer);
+    if (countdownInterval) clearInterval(countdownInterval);
+    
+    countdownSeconds = 15;
+    updateCountdownDisplay();
+    
+    refreshTimer = setInterval(async () => {
+        if (document.getElementById("dashboardPage").style.display === "block" && globalMap) {
+            await renderFullDashboard();
+            countdownSeconds = 15;
+            updateCountdownDisplay();
+        }
+    }, 15000);
+    
+    countdownInterval = setInterval(() => {
+        if (countdownSeconds > 0) {
+            countdownSeconds--;
+            updateCountdownDisplay();
+        }
+    }, 1000);
+}
+
+function updateCountdownDisplay() {
+    const timerElement = document.getElementById("countdownTimer");
+    if (timerElement) {
+        timerElement.innerHTML = `⏱️ Next refresh: ${countdownSeconds}s`;
+        if (countdownSeconds <= 5) {
+            timerElement.style.color = "#ffaa66";
+            timerElement.style.fontWeight = "bold";
+        } else {
+            timerElement.style.color = "#aaa";
+            timerElement.style.fontWeight = "normal";
+        }
+    }
+}
+
+// ==================== ALERTS ====================
+function showCriticalAlert() {
+    let existing = document.getElementById("criticalAlertMsg");
+    if (existing) existing.remove();
+    let alertDiv = document.createElement("div");
+    alertDiv.id = "criticalAlertMsg";
+    alertDiv.className = "animate__animated animate__shakeX";
+    alertDiv.style.cssText = "background:#dc2f02; padding:10px; margin:10px auto; border-radius:40px; width:85%; font-weight:bold;";
+    alertDiv.innerHTML = "⚠️⚠️ CRITICAL: Real sensor shows bin level above 80% OR Air Quality above 80%! Collection vehicle dispatched from Municipal Corporation! ⚠️⚠️";
+    document.querySelector(".dashboard h1").after(alertDiv);
+    setTimeout(() => { if(alertDiv) alertDiv.remove(); }, 4000);
+}
+
+function showSmellAlert() {
+    let existing = document.getElementById("smellAlertMsg");
+    if (existing) existing.remove();
+    let alertDiv = document.createElement("div");
+    alertDiv.id = "smellAlertMsg";
+    alertDiv.className = "animate__animated animate__pulse";
+    alertDiv.style.cssText = "background:#9d0208; padding:10px; margin:10px auto; border-radius:40px; width:85%; font-weight:bold;";
+    alertDiv.innerHTML = "👃⚠️ HIGH ROTTEN SMELL DETECTED by MQ135 sensor at Purnea College of Engineering! Real air quality critical! ⚠️👃";
+    document.querySelector(".dashboard h1").after(alertDiv);
+    setTimeout(() => { if(alertDiv) alertDiv.remove(); }, 4000);
+}
+
+// ==================== LEADERBOARD & REWARDS ====================
+function updateLeaderboardUI() {
+    let sorted = Object.entries(rewardData).sort((a, b) => b[1] - a[1]);
+    let list = document.getElementById("leaderboardList");
+    if (list) {
+        list.innerHTML = "";
+        if (sorted.length === 0) {
+            list.innerHTML = "<li>No points yet. Report issues to earn points!</li>";
+        } else {
+            sorted.slice(0, 10).forEach(([name, pts]) => {
+                let li = document.createElement("li");
+                li.innerText = `${name} - ${pts} pts`;
+                list.appendChild(li);
+            });
+        }
+        let topCitizen = sorted.length ? sorted[0][0] + " (" + sorted[0][1] + " pts)" : "None";
+        document.getElementById("topUser").innerText = topCitizen;
+    }
+    let currentUser = localStorage.getItem("currentSmartUser");
+    if (currentUser && rewardData[currentUser] !== undefined) {
+        document.getElementById("rewardPoints").innerText = rewardData[currentUser];
+    } else if (currentUser) {
+        document.getElementById("rewardPoints").innerText = "0";
+    }
+}
+
+function addPointsToUser(username, points) {
+    if (!username) return;
+    if (!rewardData[username]) rewardData[username] = 0;
+    rewardData[username] += points;
+    localStorage.setItem("smart_rewards", JSON.stringify(rewardData));
+    updateLeaderboardUI();
+}
+
+// ==================== COMPLAINT SYSTEM ====================
+let activeComplaintBin = "";
+
+function openComplaintDialog(sensorName, sensorType) {
+    activeComplaintBin = sensorName;
+    document.getElementById("selectedBinName").innerHTML = `Sensor: ${sensorName}<br>Type: ${sensorType}`;
+    document.getElementById("overlay").style.display = "block";
+    document.getElementById("complaintBox").style.display = "block";
+}
+
+function closeComplaintPanel() {
+    document.getElementById("overlay").style.display = "none";
+    document.getElementById("complaintBox").style.display = "none";
+    document.getElementById("complainUserName").value = "";
+    document.getElementById("complainMessage").value = "";
+}
+
+function submitComplaintForm() {
+    let username = document.getElementById("complainUserName").value.trim();
+    let msg = document.getElementById("complainMessage").value.trim();
+    if (username === "" || msg === "") {
+        alert("❌ Please enter your name and complaint.");
+        return;
+    }
+    
+    let isCritical = false;
+    if (activeComplaintBin.includes("Ultrasonic 1") && sensorData.ultrasonic1 >= 80) isCritical = true;
+    if (activeComplaintBin.includes("Ultrasonic 2") && sensorData.ultrasonic2 >= 80) isCritical = true;
+    if (activeComplaintBin.includes("MQ135") && sensorData.mq135 >= 80) isCritical = true;
+    
+    alert(`✅ Complaint submitted to Purnea Municipal Corporation!\n\nSensor: ${activeComplaintBin}\nUser: ${username}\nIssue: ${msg}\n\nReal sensor data will be reviewed.`);
+    
+    if (isCritical) {
+        addPointsToUser(username, 10);
+        alert("🎉 +10 Eco points for reporting a critical hardware-verified issue!");
+    } else {
+        addPointsToUser(username, 2);
+        alert("👍 +2 points for community feedback!");
+    }
+    closeComplaintPanel();
+}
+
+// ==================== CAMERA MODULE ====================
+function openCameraForBin() {
+    const modal = document.getElementById("cameraModal");
+    modal.style.display = "flex";
+    const imgEl = document.getElementById("liveCamFeed");
+    const statusText = document.getElementById("cameraStatusText");
+    
+    statusText.innerHTML = '📷 Connecting to ESP32-CAM real stream...';
+    statusText.style.color = "#ffaa00";
+    
+    const streamUrl = CAM_STREAM + "?t=" + Date.now();
+    
+    imgEl.onload = () => { 
+        statusText.innerHTML = "✅ REAL-TIME CAMERA ACTIVE - Live feed from ESP32-CAM";
+        statusText.style.color = "#4caf50";
+        console.log("Camera stream loaded successfully from hardware");
+    };
+    
+    imgEl.onerror = async () => { 
+        statusText.innerHTML = "❌ ESP32-CAM HARDWARE UNREACHABLE! Check IP and power";
+        statusText.style.color = "#ff4444";
+        
+        const isOnline = await testCameraConnection();
+        if (!isOnline) {
+            statusText.innerHTML += "<br>💡 Make sure ESP32-CAM is powered and on same network";
+        }
+    };
+    
+    imgEl.src = streamUrl;
+}
+
+function closeCameraModal() {
+    const modal = document.getElementById("cameraModal");
+    modal.style.display = "none";
+    document.getElementById("liveCamFeed").src = "";
+}
+
+function refreshCameraStream() {
+    const imgEl = document.getElementById("liveCamFeed");
+    imgEl.src = CAM_STREAM + "?t=" + Date.now();
+}
+
+function takeSnapshot() {
+    const link = document.createElement('a');
+    link.download = `snapshot_${Date.now()}.jpg`;
+    link.href = CAM_SNAPSHOT + "?t=" + Date.now();
+    link.click();
+    alert("📸 Snapshot saved from ESP32-CAM!");
+}
+
+function fullscreenCameraView() {
+    const feedDiv = document.getElementById("cameraFeedArea");
+    if (feedDiv.requestFullscreen) feedDiv.requestFullscreen();
+    else if (feedDiv.webkitRequestFullscreen) feedDiv.webkitRequestFullscreen();
+}
+
+// ==================== DISPLAY TURN-BY-TURN INSTRUCTIONS ====================
+function displayTurnByTurnInstructions(route) {
+    const panel = document.getElementById("navigationPanel");
+    const instructionsList = document.getElementById("instructionsList");
+    
+    if (!route || !route.instructions || route.instructions.length === 0) {
+        panel.style.display = "none";
+        return;
+    }
+    
+    panel.style.display = "block";
+    instructionsList.innerHTML = "";
+    
+    let stepNumber = 1;
+    for (let i = 0; i < route.instructions.length; i++) {
+        const instr = route.instructions[i];
+        let icon = "➡️";
+        let instruction = instr.text || "";
+        
+        if (instruction.toLowerCase().includes("left")) icon = "⬅️";
+        else if (instruction.toLowerCase().includes("right")) icon = "➡️";
+        else if (instruction.toLowerCase().includes("straight")) icon = "⬆️";
+        else if (instruction.toLowerCase().includes("destination")) icon = "🏁";
+        else if (instruction.toLowerCase().includes("start")) icon = "🚦";
+        else icon = "📍";
+        
+        const distance = instr.distance ? (instr.distance / 1000).toFixed(1) + " km" : "";
+        
+        const div = document.createElement("div");
+        div.className = "navigation-instruction";
+        div.innerHTML = `
+            <span class="instruction-icon">${icon}</span>
+            <span class="instruction-text"><strong>${stepNumber}.</strong> ${instruction}</span>
+            ${distance ? `<span class="distance-badge">${distance}</span>` : ""}
+        `;
+        instructionsList.appendChild(div);
+        stepNumber++;
+    }
+    
+    panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+// ==================== AI SHORTEST PATH ====================
+async function optimizeCollectionRoute() {
+    if (!globalMap) { alert("Map not ready."); return; }
+    
+    if (!hardwareConnected) {
+        alert("⚠️ NodeMCU hardware not connected!\n\nPlease check the connection first.\nReal-time sensor data is required for route optimization.");
+        return;
+    }
+    
+    let criticalLocations = [];
+    if (sensorData.ultrasonic1 >= 80) criticalLocations.push(binLocations[0]);
+    if (sensorData.ultrasonic2 >= 80) criticalLocations.push(binLocations[1]);
+    if (sensorData.mq135 >= 80) criticalLocations.push(binLocations[2]);
+    
+    if (criticalLocations.length === 0) {
+        alert(`No critical issues detected.\n\nCurrent real sensor values:\n📊 Bin 1: ${Math.round(sensorData.ultrasonic1)}%\n📊 Bin 2: ${Math.round(sensorData.ultrasonic2)}%\n🌫️ Air Quality: ${Math.round(sensorData.mq135)}%\n\nAll values are below 80%.`);
+        document.getElementById("navigationPanel").style.display = "none";
+        return;
+    }
+    
+    if (activeRoutingControl) {
+        globalMap.removeControl(activeRoutingControl);
+        activeRoutingControl = null;
+    }
+    if (truckMoveInterval) clearInterval(truckMoveInterval);
+    if (truckMarker) globalMap.removeLayer(truckMarker);
+    
+    let waypoints = [L.latLng(MUNICIPAL_START.lat, MUNICIPAL_START.lng)];
+    criticalLocations.forEach(loc => {
+        waypoints.push(L.latLng(loc.lat, loc.lng));
+    });
+    
+    activeRoutingControl = L.Routing.control({
+        waypoints: waypoints,
+        addWaypoints: false,
+        draggableWaypoints: false,
+        createMarker: () => null,
+        routeWhileDragging: false,
+        lineOptions: { styles: [{ color: '#ff4444', weight: 5, opacity: 0.8 }] },
+        router: L.Routing.osrmv1({
+            serviceUrl: 'https://router.project-osrm.org/route/v1'
+        })
+    }).addTo(globalMap);
+    
+    activeRoutingControl.on('routesfound', function(e) {
+        const routes = e.routes;
+        if (routes && routes.length > 0) {
+            const route = routes[0];
+            const distance = route.summary.totalDistance;
+            const distanceKm = (distance / 1000).toFixed(2);
+            const duration = Math.round(route.summary.totalTime / 60);
+            
+            const distanceInfo = document.getElementById("distanceInfo");
+            let locationNames = criticalLocations.map(l => l.name.split(" - ")[0]).join(", ");
+            distanceInfo.innerHTML = `📍 Municipal Corporation Start Point | 🚛 Total Distance: ${distanceKm} km | ⏱️ Est. Time: ${duration} mins | 🗑️ Critical Locations: ${criticalLocations.length} (${locationNames}) | 📊 Based on REAL sensor data`;
+            distanceInfo.style.background = "#1db954";
+            distanceInfo.style.animation = "glow 2s infinite";
+            
+            setTimeout(() => {
+                distanceInfo.style.background = "rgba(0,0,0,0.6)";
+            }, 5000);
+            
+            if (route.instructions && route.instructions.length > 0) {
+                displayTurnByTurnInstructions(route);
+            }
+        }
+    });
+    
+    let step = 0;
+    let allPoints = [MUNICIPAL_START, ...criticalLocations];
+    truckMarker = L.marker([allPoints[0].lat, allPoints[0].lng], {
+        icon: L.divIcon({ html: '🚛', iconSize: [32, 32], className: 'truck-icon' })
+    }).addTo(globalMap).bindPopup("Collection Truck starting from Municipal Corporation").openPopup();
+    
+    if (truckMoveInterval) clearInterval(truckMoveInterval);
+    truckMoveInterval = setInterval(() => {
+        if (step >= allPoints.length - 1) {
+            clearInterval(truckMoveInterval);
+            truckMoveInterval = null;
+            truckMarker.bindPopup("✅ All critical locations visited! Collection completed!").openPopup();
+            return;
+        }
+        step++;
+        let pos = allPoints[step];
+        truckMarker.setLatLng([pos.lat, pos.lng]);
+        truckMarker.bindPopup(`🚛 Arrived at: ${pos.name}`).openPopup();
+        
+        const instructions = document.querySelectorAll('.navigation-instruction');
+        if (instructions[step - 1]) {
+            instructions.forEach(inst => inst.style.background = "#1a1a1a");
+            instructions[step - 1].style.background = "#ffaa00";
+            instructions[step - 1].style.color = "#000";
+            instructions[step - 1].scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+    }, 2500);
+}
+
+// ==================== RENDER CHARTS ====================
+function renderCharts() {
+    if (charts.us1) charts.us1.destroy();
+    if (charts.us2) charts.us2.destroy();
+    if (charts.mq) charts.mq.destroy();
+    
+    const ctx1 = document.getElementById('us1Chart')?.getContext('2d');
+    if (ctx1) {
+        charts.us1 = new Chart(ctx1, {
+            type: 'doughnut',
+            data: {
+                datasets: [{
+                    data: [sensorData.ultrasonic1, 100 - sensorData.ultrasonic1],
+                    backgroundColor: [sensorData.ultrasonic1 >= 80 ? '#d32f2f' : (sensorData.ultrasonic1 >= 40 ? '#f57c00' : '#2e7d32'), '#475569'],
+                    borderWidth: 0
+                }]
+            },
+            options: { cutout: '65%', responsive: true, maintainAspectRatio: true, plugins: { legend: { display: false } } }
+        });
+    }
+    
+    const ctx2 = document.getElementById('us2Chart')?.getContext('2d');
+    if (ctx2) {
+        charts.us2 = new Chart(ctx2, {
+            type: 'doughnut',
+            data: {
+                datasets: [{
+                    data: [sensorData.ultrasonic2, 100 - sensorData.ultrasonic2],
+                    backgroundColor: [sensorData.ultrasonic2 >= 80 ? '#d32f2f' : (sensorData.ultrasonic2 >= 40 ? '#f57c00' : '#2e7d32'), '#475569'],
+                    borderWidth: 0
+                }]
+            },
+            options: { cutout: '65%', responsive: true, maintainAspectRatio: true, plugins: { legend: { display: false } } }
+        });
+    }
+    
+    const ctx3 = document.getElementById('mqChart')?.getContext('2d');
+    if (ctx3) {
+        charts.mq = new Chart(ctx3, {
+            type: 'doughnut',
+            data: {
+                datasets: [{
+                    data: [sensorData.mq135, 100 - sensorData.mq135],
+                    backgroundColor: [sensorData.mq135 >= 80 ? '#9d0208' : (sensorData.mq135 >= 40 ? '#f57c00' : '#2e7d32'), '#475569'],
+                    borderWidth: 0
+                }]
+            },
+            options: { cutout: '65%', responsive: true, maintainAspectRatio: true, plugins: { legend: { display: false } } }
+        });
+    }
+}
+
+// ==================== UPDATE MAP MARKERS ====================
+function updateMapMarkers() {
+    if (!globalMap) return;
+    
+    // Clear existing markers (keep municipal)
+    globalMap.eachLayer((layer) => {
+        if (layer.options && layer.options.pane === 'markerPane' && layer._popup && !layer._icon?.innerHTML?.includes('🏛️')) {
+            globalMap.removeLayer(layer);
+        }
+    });
+    
+    // Add municipal marker
+    const municipalIcon = L.divIcon({ html: '🏛️', iconSize: [35, 35], className: 'municipal-marker' });
+    L.marker([MUNICIPAL_START.lat, MUNICIPAL_START.lng], { icon: municipalIcon })
+        .bindPopup(`<b>🏛️ Purnea Municipal Corporation (Nagar Nigam)</b><br>📍 Start Point for Collection Vehicles<br>🚛 Waste Management Headquarters<br>📡 Real-time data active: ${hardwareConnected ? '✅' : '❌'}`)
+        .addTo(globalMap);
+    
+    // Add sensor markers with real data
+    const us1Color = sensorData.ultrasonic1 >= 80 ? 'red' : (sensorData.ultrasonic1 >= 40 ? 'orange' : 'green');
+    L.circleMarker([25.7845, 87.4785], { radius: 14, color: us1Color, fillColor: us1Color, fillOpacity: 0.7, weight: 2 })
+        .bindPopup(`<b>Ultrasonic Sensor 1</b><br>📍 Purnea Engineering College<br>📊 Fill: ${Math.round(sensorData.ultrasonic1)}%<br>${sensorData.ultrasonic1 >= 80 ? '⚠️ CRITICAL - Needs collection' : '✅ Operational'}<br>🔴 Source: REAL HARDWARE`)
+        .addTo(globalMap);
+    
+    const us2Color = sensorData.ultrasonic2 >= 80 ? 'red' : (sensorData.ultrasonic2 >= 40 ? 'orange' : 'green');
+    L.circleMarker([25.7705, 87.4750], { radius: 14, color: us2Color, fillColor: us2Color, fillOpacity: 0.7, weight: 2 })
+        .bindPopup(`<b>Ultrasonic Sensor 2</b><br>📍 Purnea Court<br>📊 Fill: ${Math.round(sensorData.ultrasonic2)}%<br>${sensorData.ultrasonic2 >= 80 ? '⚠️ CRITICAL - Needs collection' : '✅ Operational'}<br>🔴 Source: REAL HARDWARE`)
+        .addTo(globalMap);
+    
+    const mqColor = sensorData.mq135 >= 80 ? 'red' : (sensorData.mq135 >= 40 ? 'orange' : 'green');
+    L.circleMarker([25.7820, 87.4770], { radius: 14, color: mqColor, fillColor: mqColor, fillOpacity: 0.7, weight: 2 })
+        .bindPopup(`<b>MQ135 Sensor</b><br>📍 Purnea College of Engineering<br>🌫️ Smell/Gas: ${Math.round(sensorData.mq135)}%<br>${sensorData.mq135 >= 80 ? '⚠️ CRITICAL - Immediate action needed!' : (sensorData.mq135 >= 70 ? '⚠️ Hazardous smell!' : '✅ Air quality normal')}<br>🔴 Source: REAL HARDWARE`)
+        .addTo(globalMap);
+}
+
+// ==================== RENDER FULL DASHBOARD ====================
+async function renderFullDashboard() {
+    const dataReceived = await fetchSensorData();
+    
+    if (!dataReceived) {
+        const container = document.getElementById("cardsContainer");
+        if (container) {
+            container.innerHTML = `
+                <div class="card" style="width: 100%; max-width: 600px; text-align: center;">
+                    <h3>⚠️ NODEMCU HARDWARE OFFLINE</h3>
+                    <p>Cannot connect to hardware at ${NODEMCU_URL}</p>
+                    <p style="color: #ffaa00;">Please verify:</p>
+                    <ul style="text-align: left; display: inline-block;">
+                        <li>✅ NodeMCU is powered ON (USB cable connected)</li>
+                        <li>✅ Correct IP address in settings above</li>
+                        <li>✅ Both devices on same WiFi network</li>
+                        <li>✅ Check Arduino IDE Serial Monitor for errors</li>
+                        <li>✅ Try pinging ${NODEMCU_URL} from your computer</li>
+                    </ul>
+                    <br><br>
+                    <button onclick="manualRefresh()" style="background: #4caf50;">🔄 Retry Connection</button>
+                    <button onclick="document.getElementById('nodemcuIp').focus()" style="background: #ff9800;">✏️ Edit IP Address</button>
+                </div>
+            `;
+        }
+        
+        const banner = document.getElementById("alertBanner");
+        if (banner) banner.style.display = "none";
+        
+        return false;
+    }
+    
+    const container = document.getElementById("cardsContainer");
+    if (!container) return false;
+    
+    container.innerHTML = `
+        <div class="card animate__animated animate__fadeInUp">
+            <h3>📡 Ultrasonic Sensor 1 <span class="hardware-badge">REAL DATA</span></h3>
+            <p>📍 Purnea Engineering College - Live from NodeMCU</p>
+            <div class="chart-container">
+                <canvas id="us1Chart" width="180" height="180"></canvas>
+            </div>
+            <p><strong style="font-size:32px;">${Math.round(sensorData.ultrasonic1)}%</strong> Full</p>
+            <div class="sensor-detail">
+                📊 Status: ${sensorData.ultrasonic1 >= 80 ? '🔴 CRITICAL - Needs Collection' : (sensorData.ultrasonic1 >= 40 ? '🟠 Medium - Monitor' : '🟢 Empty - Good')}<br>
+                🕒 Last reading: ${sensorData.lastUpdate ? sensorData.lastUpdate.toLocaleTimeString() : 'Just now'}
+            </div>
+            <span class="status ${sensorData.ultrasonic1 >= 80 ? 'critical' : (sensorData.ultrasonic1 >= 40 ? 'medium' : 'empty')}">
+                ${sensorData.ultrasonic1 >= 80 ? 'Critical 🔴' : (sensorData.ultrasonic1 >= 40 ? 'Medium 🟠' : 'Empty 🟢')}
+            </span><br><br>
+            <button onclick="openComplaintDialog('Ultrasonic Sensor 1 - Purnea Engineering College', 'Bin Level')" style="background:#f97316;">📢 Complain</button>
+            <button onclick="openCameraForBin()" style="background:#3b82f6;">🎥 Live Camera</button>
+        </div>
+        
+        <div class="card animate__animated animate__fadeInUp" style="animation-delay: 0.1s;">
+            <h3>📡 Ultrasonic Sensor 2 <span class="hardware-badge">REAL DATA</span></h3>
+            <p>📍 Purnea Court - Live from NodeMCU</p>
+            <div class="chart-container">
+                <canvas id="us2Chart" width="180" height="180"></canvas>
+            </div>
+            <p><strong style="font-size:32px;">${Math.round(sensorData.ultrasonic2)}%</strong> Full</p>
+            <div class="sensor-detail">
+                📊 Status: ${sensorData.ultrasonic2 >= 80 ? '🔴 CRITICAL - Needs Collection' : (sensorData.ultrasonic2 >= 40 ? '🟠 Medium - Monitor' : '🟢 Empty - Good')}<br>
+                🕒 Last reading: ${sensorData.lastUpdate ? sensorData.lastUpdate.toLocaleTimeString() : 'Just now'}
+            </div>
+            <span class="status ${sensorData.ultrasonic2 >= 80 ? 'critical' : (sensorData.ultrasonic2 >= 40 ? 'medium' : 'empty')}">
+                ${sensorData.ultrasonic2 >= 80 ? 'Critical 🔴' : (sensorData.ultrasonic2 >= 40 ? 'Medium 🟠' : 'Empty 🟢')}
+            </span><br><br>
+            <button onclick="openComplaintDialog('Ultrasonic Sensor 2 - Purnea Court', 'Bin Level')" style="background:#f97316;">📢 Complain</button>
+            <button onclick="openCameraForBin()" style="background:#3b82f6;">🎥 Live Camera</button>
+        </div>
+        
+        <div class="card animate__animated animate__fadeInUp" style="animation-delay: 0.2s;">
+            <h3>🌫️ MQ135 Sensor <span class="hardware-badge">REAL DATA</span></h3>
+            <p>📍 Purnea College of Engineering - Live Air Quality</p>
+            <div class="chart-container">
+                <canvas id="mqChart" width="180" height="180"></canvas>
+            </div>
+            <p><strong style="font-size:32px;">${Math.round(sensorData.mq135)}%</strong> Gas/Smell Level</p>
+            <div class="sensor-detail">
+                🌬️ Air Quality: ${sensorData.mq135 >= 80 ? '🔴 SEVERE - Hazardous' : (sensorData.mq135 >= 70 ? '🔴 ROTTEN' : (sensorData.mq135 >= 40 ? '🟠 Moderate' : '🟢 Fresh'))}<br>
+                🕒 Last reading: ${sensorData.lastUpdate ? sensorData.lastUpdate.toLocaleTimeString() : 'Just now'}
+            </div>
+            <span class="status ${sensorData.mq135 >= 80 ? 'critical' : (sensorData.mq135 >= 40 ? 'medium' : 'empty')}">
+                ${sensorData.mq135 >= 80 ? 'Critical 🔴' : (sensorData.mq135 >= 40 ? 'Moderate 🟠' : 'Fresh 🟢')}
+            </span><br><br>
+            <button onclick="openComplaintDialog('MQ135 Sensor - Purnea College of Engineering', 'Air Quality')" style="background:#f97316;">📢 Complain</button>
+            <button onclick="openCameraForBin()" style="background:#3b82f6;">🎥 Live Camera</button>
+        </div>
+    `;
+    
+    setTimeout(() => renderCharts(), 50);
+    
+    const hasCritical = sensorData.ultrasonic1 >= 80 || sensorData.ultrasonic2 >= 80 || sensorData.mq135 >= 80;
+    const banner = document.getElementById("alertBanner");
+    if (banner) banner.style.display = hasCritical ? "block" : "none";
+    
+    if (globalMap) {
+        updateMapMarkers();
+    }
+    
+    updateLeaderboardUI();
+    return true;
+}
+
+// ==================== INIT MAP ====================
+function initMapAndSystem() {
+    if (globalMap) globalMap.remove();
+    globalMap = L.map('map').setView([25.7771, 87.4752], 14);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap contributors | Purnea Municipal Corporation Smart City Project | REAL HARDWARE INTEGRATION'
+    }).addTo(globalMap);
+    
+    renderFullDashboard();
+}
+
+// ==================== AUTHENTICATION ====================
+function login() {
+    let u = document.getElementById("loginUser").value.trim();
+    let p = document.getElementById("loginPass").value.trim();
+    if (users[u] && users[u] === p) {
+        localStorage.setItem("currentSmartUser", u);
+        document.getElementById("loginPage").style.display = "none";
+        document.getElementById("dashboardPage").style.display = "block";
+        let savedNodeIP = localStorage.getItem("nodemcu_url");
+        if (savedNodeIP) document.getElementById("nodemcuIp").value = savedNodeIP.replace("http://", "");
+        let savedCamIP = localStorage.getItem("cam_url");
+        if (savedCamIP) document.getElementById("camIp").value = savedCamIP.replace("http://", "");
+        initMapAndSystem();
+        startAutoRefresh();
+    } else {
+        document.getElementById("errorMsg").innerText = "❌ Invalid username or password";
+    }
+}
+
+function logout() {
+    if (truckMoveInterval) clearInterval(truckMoveInterval);
+    if (activeRoutingControl && globalMap) globalMap.removeControl(activeRoutingControl);
+    if (refreshTimer) clearInterval(refreshTimer);
+    if (countdownInterval) clearInterval(countdownInterval);
+    localStorage.removeItem("currentSmartUser");
+    location.reload();
+}
+
+function showRegisterPanel() {
+    document.getElementById("loginPage").style.display = "none";
+    document.getElementById("registerPage").style.display = "block";
+}
+
+function backToLogin() {
+    document.getElementById("registerPage").style.display = "none";
+    document.getElementById("loginPage").style.display = "block";
+}
+
+function registerUser() {
+    let u = document.getElementById("regUser").value.trim();
+    let p = document.getElementById("regPass").value.trim();
+    let p2 = document.getElementById("regPass2").value.trim();
+    if (!u || !p) { document.getElementById("regErrorMsg").innerText = "❌ Please fill all fields"; return; }
+    if (p !== p2) { document.getElementById("regErrorMsg").innerText = "❌ Passwords do not match"; return; }
+    if (users[u]) { document.getElementById("regErrorMsg").innerText = "❌ Username exists"; return; }
+    users[u] = p;
+    localStorage.setItem("smart_users", JSON.stringify(users));
+    alert("✅ Registration successful! Please login.");
+    backToLogin();
+}
+
+// ==================== EVENT LISTENERS ====================
+document.getElementById("cameraModal")?.addEventListener("click", function(e) {
+    if (e.target === this) closeCameraModal();
+});
+document.getElementById("overlay")?.addEventListener("click", closeComplaintPanel);
+
+// ==================== PAGE LOAD ====================
+window.onload = () => {
+    let current = localStorage.getItem("currentSmartUser");
+    if (current && users[current]) {
+        document.getElementById("loginPage").style.display = "none";
+        document.getElementById("dashboardPage").style.display = "block";
+        let savedNodeIP = localStorage.getItem("nodemcu_url");
+        if (savedNodeIP) document.getElementById("nodemcuIp").value = savedNodeIP.replace("http://", "");
+        let savedCamIP = localStorage.getItem("cam_url");
+        if (savedCamIP) document.getElementById("camIp").value = savedCamIP.replace("http://", "");
+        initMapAndSystem();
+        startAutoRefresh();
+    } else {
+        document.getElementById("loginPage").style.display = "block";
+        localStorage.removeItem("currentSmartUser");
+    }
+};
+</script>
+</body>
+</html>
